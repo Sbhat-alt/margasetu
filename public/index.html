@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AECTA — Mysuru City Traffic Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Space Grotesk"','sans-serif'],
+            body: ['"DM Sans"','sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg:#070b09;--bg2:#0d1411;--bg3:#111a16;--bg4:#162019;
+      --fg:#e2ece6;--fg2:#a3b8ac;--muted:#5e7a6c;
+      --accent:#10b981;--accent2:#34d399;--accent-glow:rgba(16,185,129,0.12);
+      --warn:#f59e0b;--danger:#ef4444;--danger2:#f87171;
+      --border:rgba(16,185,129,0.1);
+    }
+    *{box-sizing:border-box;margin:0}
+    html{scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--fg);font-family:'DM Sans',sans-serif;overflow-x:hidden}
+
+    .amb{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+    .amb .b{position:absolute;border-radius:50%;filter:blur(130px);opacity:.25;animation:bf 20s ease-in-out infinite alternate}
+    .amb .b:nth-child(1){width:550px;height:550px;background:radial-gradient(circle,rgba(16,185,129,.22),transparent 70%);top:-8%;left:-4%}
+    .amb .b:nth-child(2){width:400px;height:400px;background:radial-gradient(circle,rgba(245,158,11,.1),transparent 70%);bottom:5%;right:-3%;animation-delay:-7s;animation-duration:26s}
+    .amb .b:nth-child(3){width:350px;height:350px;background:radial-gradient(circle,rgba(16,185,129,.08),transparent 70%);top:45%;left:35%;animation-delay:-13s}
+    @keyframes bf{0%{transform:translate(0,0) scale(1)}50%{transform:translate(25px,-18px) scale(1.04)}100%{transform:translate(-15px,12px) scale(.97)}}
+
+    .grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;
+      background-image:linear-gradient(rgba(16,185,129,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(16,185,129,.025) 1px,transparent 1px);
+      background-size:56px 56px}
+
+    .card{background:rgba(13,20,17,.88);backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:14px;transition:border-color .3s,box-shadow .3s}
+    .card:hover{border-color:rgba(16,185,129,.18);box-shadow:0 0 24px rgba(16,185,129,.04)}
+
+    .inp{background:rgba(7,11,9,.75);border:1px solid rgba(16,185,129,.12);border-radius:9px;padding:10px 14px;color:var(--fg);font-family:'DM Sans',sans-serif;font-size:.9rem;outline:none;width:100%;transition:border-color .25s,box-shadow .25s}
+    .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+    .inp::placeholder{color:var(--muted);opacity:.6}
+    select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%235e7a6c' viewBox='0 0 16 16'%3E%3Cpath d='M4.646 6.646a.5.5 0 0 1 .708 0L8 9.293l2.646-2.647a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px;cursor:pointer}
+    select.inp option{background:#0d1411;color:var(--fg)}
+
+    .chk{width:18px;height:18px;appearance:none;border:2px solid rgba(16,185,129,.22);border-radius:4px;background:rgba(7,11,9,.7);cursor:pointer;position:relative;transition:all .2s;flex-shrink:0}
+    .chk:checked{background:var(--accent);border-color:var(--accent)}
+    .chk:checked::after{content:'';position:absolute;top:1px;left:5px;width:4px;height:8px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+    .chk:focus-visible{box-shadow:0 0 0 3px var(--accent-glow)}
+
+    .btn-p{background:linear-gradient(135deg,#059669,#10b981);color:#070b09;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:.95rem;padding:12px 28px;border:none;border-radius:10px;cursor:pointer;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+    .btn-p:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(16,185,129,.25)}
+    .btn-p:active{transform:translateY(0)}
+    .btn-p:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+
+    .sc-btn{padding:10px 18px;border-radius:10px;border:1px solid var(--border);background:rgba(7,11,9,.6);color:var(--fg2);font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:.82rem;cursor:pointer;transition:all .25s;white-space:nowrap;display:flex;align-items:center;gap:7px}
+    .sc-btn:hover{border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.05);color:var(--fg)}
+    .sc-btn.active{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.1);color:var(--accent2);box-shadow:0 0 16px rgba(16,185,129,.08)}
+    .sc-btn.active .dot-on{display:inline-block}
+    .sc-btn .dot-on{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
+
+    .pd{width:7px;height:7px;border-radius:50%;display:inline-block;position:relative;flex-shrink:0}
+    .pd::after{content:'';position:absolute;inset:-3px;border-radius:50%;animation:pr 2s ease-out infinite}
+    .pd.g{background:var(--accent)}.pd.g::after{border:2px solid rgba(16,185,129,.35)}
+    .pd.a{background:var(--warn)}.pd.a::after{border:2px solid rgba(245,158,11,.35)}
+    .pd.r{background:var(--danger)}.pd.r::after{border:2px solid rgba(239,68,68,.35)}
+    .pd.m{background:var(--muted)}.pd.m::after{border:2px solid rgba(94,122,108,.3)}
+    @keyframes pr{0%{transform:scale(1);opacity:1}100%{transform:scale(2.4);opacity:0}}
+
+    .conf-track{height:7px;background:rgba(16,185,129,.07);border-radius:99px;overflow:hidden}
+    .conf-fill{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.22,1,.36,1)}
+
+    .tag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+
+    .log-line{font-family:'Space Grotesk',monospace;font-size:.72rem;line-height:1.6;padding:3px 0;border-bottom:1px solid rgba(16,185,129,.04)}
+    .log-line .ts{color:var(--muted)}.log-line .sys{color:var(--accent)}.log-line .ai{color:var(--accent2)}.log-line .err{color:var(--danger2)}.log-line .wrn{color:var(--warn)}
+
+    .toast{position:fixed;bottom:20px;right:20px;z-index:999;padding:12px 20px;border-radius:10px;font-size:.85rem;font-weight:500;transform:translateY(80px);opacity:0;transition:all .4s cubic-bezier(.22,1,.36,1);pointer-events:none}
+    .toast.vis{transform:translateY(0);opacity:1;pointer-events:auto}
+    .toast.err{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.25);color:var(--danger2)}
+    .toast.ok{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.25);color:var(--accent2)}
+    .toast.inf{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);color:var(--warn)}
+
+    .loader{width:36px;height:36px;border:3px solid rgba(16,185,129,.1);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite}
+    @keyframes sp{to{transform:rotate(360deg)}}
+
+    .fade-up{opacity:0;transform:translateY(16px);animation:fu .5s ease forwards}
+    @keyframes fu{to{opacity:1;transform:translateY(0)}}
+
+    .reveal{opacity:0;transform:translateY(24px);transition:opacity .65s ease,transform .65s ease}
+    .reveal.vis{opacity:1;transform:translateY(0)}
+
+    .emr-banner{background:linear-gradient(90deg,rgba(239,68,68,.1),rgba(245,158,11,.06),rgba(239,68,68,.1));background-size:200% 100%;animation:es 2.5s ease infinite;border:1px solid rgba(239,68,68,.2);border-radius:10px;padding:10px 16px;display:none;align-items:center;gap:10px}
+    .emr-banner.on{display:flex}
+    @keyframes es{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+    .video-wrap{border-radius:14px;overflow:hidden;border:1px solid var(--border);background:rgba(7,11,9,.8);position:relative}
+    .video-wrap video{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;background:#0a0f0d}
+
+    .arch-box{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:rgba(7,11,9,.6);text-align:center;font-size:.72rem;font-weight:600;color:var(--fg2);transition:all .3s}
+    .arch-box:hover{border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.04)}
+    .arch-arrow{color:var(--accent);font-size:1.2rem;display:flex;align-items:center}
+
+    .rule-row{display:flex;align-items:flex-start;gap:10px;padding:8px 12px;border-radius:8px;background:rgba(7,11,9,.5);border:1px solid rgba(16,185,129,.06);font-size:.78rem}
+    .rule-kw{font-family:'Space Grotesk',monospace;font-weight:600;color:var(--accent);white-space:nowrap;flex-shrink:0}
+
+    .sc-card{background:rgba(7,11,9,.5);border:1px solid rgba(16,185,129,.07);border-radius:11px;padding:18px;transition:all .3s}
+    .sc-card.best{border-color:rgba(16,185,129,.28);background:rgba(16,185,129,.03)}
+
+    .ticker{overflow:hidden;white-space:nowrap}
+    .ticker-inner{display:inline-block;animation:tick 40s linear infinite}
+    @keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+    canvas#graphCanvas{width:100%;height:100%;display:block;border-radius:12px}
+
+    ::-webkit-scrollbar{width:5px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:rgba(16,185,129,.12);border-radius:99px}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+
+<div class="amb" aria-hidden="true"><div class="b"></div><div class="b"></div><div class="b"></div></div>
+<div class="grid-bg" aria-hidden="true"></div>
+<div id="toast" class="toast" role="alert" aria-live="polite"></div>
+
+<div class="relative z-10 min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-50" style="background:rgba(7,11,9,.82);backdrop-filter:blur(18px);border-bottom:1px solid var(--border)">
+    <div class="max-w-[1400px] mx-auto px-5 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#059669,#10b981)">
+          <i data-lucide="radio-tower" class="w-4.5 h-4.5" style="color:#070b09"></i>
+        </div>
+        <div class="hidden sm:block">
+          <span class="font-display font-bold text-sm block leading-tight" style="color:var(--fg)">AECTA — Mysuru</span>
+          <span class="text-[.65rem] leading-tight block" style="color:var(--muted)">Mysuru City Traffic Intelligence</span>
+        </div>
+      </div>
+      <div class="ticker flex-1 mx-4 hidden md:block" style="mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)">
+        <div class="ticker-inner text-[.68rem]" style="color:var(--muted)" id="tickerContent"></div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full" style="background:rgba(16,185,129,.05);border:1px solid rgba(16,185,129,.1)">
+          <span class="pd g"></span>
+          <span class="text-[.68rem] font-medium hidden sm:inline" style="color:var(--accent)">Online</span>
+        </div>
+        <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full" style="background:rgba(16,185,129,.05);border:1px solid rgba(16,185,129,.1)">
+          <i data-lucide="brain" class="w-3 h-3" style="color:var(--accent)"></i>
+          <span class="text-[.68rem] font-medium" style="color:var(--accent)">XAI v2.1</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1400px] mx-auto px-5 pt-8 pb-16 w-full">
+
+    <!-- Hero -->
+    <section class="mb-8">
+      <div class="tag mb-4" style="background:rgba(16,185,129,.07);color:var(--accent);border:1px solid rgba(16,185,129,.14)">
+        <i data-lucide="sparkles" class="w-3 h-3"></i> Mysuru Smart City — MCC Traffic Division
+      </div>
+      <h1 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl leading-tight mb-3" style="color:var(--fg)">
+        Mysuru Traffic<br><span style="color:var(--accent2)">Decision Engine</span>
+      </h1>
+      <p class="text-sm sm:text-base max-w-xl leading-relaxed" style="color:var(--fg2)">
+        Real-time edge-case detection across NH 275, KR Circle, Palace Road, Chamundi Hills, and Mandakalli Airport corridor — explainable AI routing for Mysuru's 12.8 lakh population.
+      </p>
+    </section>
+
+    <!-- SCENARIO SWITCHER -->
+    <section class="mb-6">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="layers" class="w-4 h-4" style="color:var(--accent)"></i>
+        <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--muted)">Mysuru Scenario Simulation</span>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-3" id="scenarioBar" role="radiogroup" aria-label="Traffic scenario selection">
+        <button class="sc-btn active" data-sc="normal" role="radio" aria-checked="true">
+          <span class="dot-on"></span><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Normal Flow
+        </button>
+        <button class="sc-btn" data-sc="dasara" role="radio" aria-checked="false">
+          <span class="dot-on"></span><i data-lucide="crowd" class="w-3.5 h-3.5"></i> Dasara Crowd
+        </button>
+        <button class="sc-btn" data-sc="accident" role="radio" aria-checked="false">
+          <span class="dot-on"></span><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> NH 275 Accident
+        </button>
+        <button class="sc-btn" data-sc="roadblock" role="radio" aria-checked="false">
+          <span class="dot-on"></span><i data-lucide="block" class="w-3.5 h-3.5"></i> Palace Road Block
+        </button>
+        <button class="sc-btn" data-sc="chamundi" role="radio" aria-checked="false">
+          <span class="dot-on"></span><i data-lucide="mountain" class="w-3.5 h-3.5"></i> Chamundi Surge
+        </button>
+        <button class="sc-btn" data-sc="sensor_fail" role="radio" aria-checked="false">
+          <span class="dot-on"></span><i data-lucide="wifi-off" class="w-3.5 h-3.5"></i> Sensor Failure
+        </button>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <label class="flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer" style="background:rgba(239,68,68,.04);border:1px solid rgba(239,68,68,.1)">
+          <input type="checkbox" id="emrgToggle" class="chk" aria-label="Enable emergency vehicle"/>
+          <span class="text-xs font-semibold" style="color:var(--danger2)">108 Ambulance Override</span>
+        </label>
+        <div id="emrBanner" class="emr-banner">
+          <i data-lucide="siren" class="w-4 h-4 flex-shrink-0" style="color:var(--danger)"></i>
+          <span class="text-xs font-medium" style="color:var(--danger2)">Green corridor active — KR Circle to Apollo Hospital signals preempted</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN DASHBOARD GRID -->
+    <section class="grid lg:grid-cols-5 gap-5 mb-6">
+
+      <!-- LEFT: Mysuru Traffic Graph -->
+      <div class="lg:col-span-3 card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="network" class="w-4 h-4" style="color:var(--accent)"></i>
+            <h2 class="font-display font-semibold text-sm" style="color:var(--fg)">Mysuru Road Network — Live</h2>
+          </div>
+          <div class="flex items-center gap-3 text-[.65rem]" style="color:var(--muted)">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--accent)"></span>Clear</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--warn)"></span>Congested</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--danger)"></span>Blocked</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--muted)"></span>Unknown</span>
+          </div>
+        </div>
+        <div class="relative" style="aspect-ratio:16/10;min-height:340px" id="canvasWrap">
+          <canvas id="graphCanvas"></canvas>
+          <div id="scanLine" style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(16,185,129,.12),transparent);pointer-events:none;animation:scanMove 4s linear infinite"></div>
+          <style>@keyframes scanMove{0%{top:0}100%{top:100%}}</style>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3 mt-4">
+          <div>
+            <label for="startLoc" class="block text-[.65rem] font-semibold uppercase tracking-wider mb-1" style="color:var(--muted)">Origin</label>
+            <select id="startLoc" class="inp text-sm" aria-label="Start location">
+              <option value="0">NH 275 — Bengaluru Entry</option>
+              <option value="1">Hunsur Road Junction</option>
+              <option value="2">KRS Road Junction</option>
+              <option value="3">KR Circle</option>
+              <option value="7">Chamundi Hill Base</option>
+              <option value="8">Mandakalli Airport</option>
+            </select>
+          </div>
+          <div>
+            <label for="endLoc" class="block text-[.65rem] font-semibold uppercase tracking-wider mb-1" style="color:var(--muted)">Destination</label>
+            <select id="endLoc" class="inp text-sm" aria-label="End location">
+              <option value="9" selected>Nanjangud Road Exit</option>
+              <option value="5">City Bus Stand (KSRTC)</option>
+              <option value="6">Mysuru Railway Station</option>
+              <option value="4">Mysore Palace</option>
+              <option value="7">Chamundi Hill Base</option>
+              <option value="8">Mandakalli Airport</option>
+              <option value="0">NH 275 — Bengaluru Exit</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button id="runBtn" class="btn-p w-full flex items-center justify-center gap-2 text-sm">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i> Run Simulation
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: AI Decision Panel -->
+      <div class="lg:col-span-2 flex flex-col gap-4">
+
+        <div class="card p-5 flex-1" id="aiPanel">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="brain" class="w-4 h-4" style="color:var(--accent)"></i>
+              <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">AI Decision Output</h3>
+            </div>
+            <span id="dTag" class="tag"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div class="p-3 rounded-lg" style="background:rgba(7,11,9,.5);border:1px solid var(--border)">
+              <span class="block text-[.62rem] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--muted)">Route</span>
+              <span id="rRoute" class="block font-display font-bold text-sm" style="color:var(--fg)">—</span>
+            </div>
+            <div class="p-3 rounded-lg" style="background:rgba(7,11,9,.5);border:1px solid var(--border)">
+              <span class="block text-[.62rem] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--muted)">Traffic</span>
+              <div class="flex items-center gap-1.5"><span id="tDot" class="pd g"></span><span id="rTraffic" class="font-display font-bold text-sm" style="color:var(--accent)">—</span></div>
+            </div>
+          </div>
+          <div class="p-3 rounded-lg mb-3" style="background:rgba(7,11,9,.5);border:1px solid var(--border)">
+            <span class="block text-[.62rem] font-semibold uppercase tracking-wider mb-1" style="color:var(--muted)">Decision</span>
+            <p id="rDecision" class="text-xs leading-relaxed font-medium" style="color:var(--fg)">—</p>
+          </div>
+          <div class="p-3 rounded-lg mb-3" style="background:rgba(16,185,129,.025);border:1px solid rgba(16,185,129,.1)">
+            <div class="flex items-center gap-1.5 mb-1">
+              <i data-lucide="message-square-text" class="w-3.5 h-3.5" style="color:var(--accent)"></i>
+              <span class="text-[.62rem] font-semibold uppercase tracking-wider" style="color:var(--accent)">Explainable AI — Reason</span>
+            </div>
+            <p id="rReason" class="text-xs leading-relaxed" style="color:var(--fg);opacity:.9">—</p>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[.62rem] font-semibold uppercase tracking-wider" style="color:var(--muted)">Confidence</span>
+              <span id="rConf" class="font-display font-bold text-base" style="color:var(--accent)">—</span>
+            </div>
+            <div class="conf-track"><div id="confBar" class="conf-fill" style="width:0%;background:linear-gradient(90deg,#059669,#10b981)"></div></div>
+            <p id="confNote" class="text-[.65rem] mt-1" style="color:var(--muted)">—</p>
+          </div>
+        </div>
+
+        <div class="card p-4" style="max-height:180px;display:flex;flex-direction:column">
+          <div class="flex items-center gap-2 mb-2 flex-shrink-0">
+            <i data-lucide="terminal" class="w-3.5 h-3.5" style="color:var(--accent)"></i>
+            <span class="text-xs font-display font-semibold" style="color:var(--fg)">Decision Log — Mysuru Command</span>
+          </div>
+          <div id="eventLog" class="overflow-y-auto flex-1 pr-1" style="min-height:60px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENARIO COMPARISON -->
+    <section class="mb-6 reveal">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="git-branch" class="w-4 h-4" style="color:var(--accent)"></i>
+        <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">Multi-Route Comparison</h3>
+        <span class="tag ml-auto" style="background:rgba(16,185,129,.07);color:var(--accent);border:1px solid rgba(16,185,129,.14)">3 Paths Evaluated</span>
+      </div>
+      <div id="scCards" class="grid sm:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- PERFORMANCE CHARTS -->
+    <section class="grid md:grid-cols-2 gap-5 mb-6 reveal">
+      <div class="card p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <i data-lucide="bar-chart-3" class="w-4 h-4" style="color:var(--accent)"></i>
+          <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">Static Signals vs AECTA — Mysuru</h3>
+        </div>
+        <div style="height:220px"><canvas id="perfChart"></canvas></div>
+      </div>
+      <div class="card p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <i data-lucide="trending-up" class="w-4 h-4" style="color:var(--accent)"></i>
+          <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">NH 275 Flow Prediction (30 min)</h3>
+        </div>
+        <div style="height:220px"><canvas id="predChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- BOTTOM ROW -->
+    <section class="grid md:grid-cols-3 gap-5 mb-6 reveal">
+      <!-- Edge-Case Logic -->
+      <div class="card p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <i data-lucide="code-2" class="w-4 h-4" style="color:var(--accent)"></i>
+          <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">Mysuru Edge-Case Rules</h3>
+        </div>
+        <div class="space-y-2">
+          <div class="rule-row"><span class="rule-kw">IF dasara</span><span style="color:var(--fg2)">&rarr; Palace Rd ×3 weight, route via JLB Road, divert tourists</span></div>
+          <div class="rule-row"><span class="rule-kw">IF accident</span><span style="color:var(--fg2)">&rarr; Block NH 275 seg, reroute via Bogadi, notify Mysuru traffic police</span></div>
+          <div class="rule-row"><span class="rule-kw">IF chamundi</span><span style="color:var(--fg2)">&rarr; Weekend surge on temple road, activate parking diversion</span></div>
+          <div class="rule-row"><span class="rule-kw">IF roadblock</span><span style="color:var(--fg2)">&rarr; Procession on Sayyaji Rao Rd, reroute via Irwin Road</span></div>
+          <div class="rule-row"><span class="rule-kw">IF 108_amb</span><span style="color:var(--fg2)">&rarr; Green corridor KR Circle→Hospital, preempt all signals</span></div>
+          <div class="rule-row"><span class="rule-kw">IF sensor_fail</span><span style="color:var(--fg2)">&rarr; Fallback to Mysuru traffic police manual counts</span></div>
+        </div>
+      </div>
+
+      <!-- Robustness -->
+      <div class="card p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <i data-lucide="shield-check" class="w-4 h-4" style="color:var(--accent)"></i>
+          <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">Robustness — Mysuru Context</h3>
+        </div>
+        <div class="space-y-3">
+          <div class="p-3 rounded-lg" style="background:rgba(7,11,9,.5);border:1px solid var(--border)">
+            <div class="flex items-center gap-2 mb-1"><i data-lucide="wifi-off" class="w-3 h-3" style="color:var(--warn)"></i><span class="text-xs font-semibold" style="color:var(--fg)">Missing Sensors</span></div>
+            <p class="text-[.7rem]" style="color:var(--fg2)">MCC traffic cameras at 4 junctions offline. Falls back to 30-day Mysuru traffic police hourly counts from Devaraja and Krishnaraja traffic stations.</p>
+          </div>
+          <div class="p-3 rounded-lg" style="background:rgba(7,11,9,.5);border:1px solid var(--border)">
+            <div class="flex items-center gap-2 mb-1"><i data-lucide="noise" class="w-3 h-3" style="color:var(--warn)"></i><span class="text-xs font-semibold" style="color:var(--fg)">Noisy Data</span></div>
+            <p class="text-[.7rem]" style="color:var(--fg2)">Chamundi Hill foot sensor drift during rain. Kalman smoothing applied, outliers beyond 2σ flagged. KRS Road sensor calibration adjusted weekly.</p>
+          </div>
+          <div class="p-3 rounded-lg" style="background:rgba(7,11,9,.5);border:1px solid var(--border)">
+            <div class="flex items-center gap-2 mb-1"><i data-lucide="refresh-cw" class="w-3 h-3" style="color:var(--warn)"></i><span class="text-xs font-semibold" style="color:var(--fg)">Graceful Degradation</span></div>
+            <p class="text-[.7rem]" style="color:var(--fg2)">During Dasara peak, system degrades to fixed-time signals at Palace junction rather than failing. Always returns a valid Mysuru route with flagged confidence.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Video -->
+      <div style="width:100%; max-width:600px; margin:auto;">
+  <video controls muted style="width:100%; border-radius:10px;">
+    <source src="/dynamic_simulation.mp4" type="video/mp4">
+  </video>
+</div>
+         
+        </div>
+        <p class="text-[.65rem] mt-2 text-center" style="color:var(--muted)">Mysuru city traffic flow simulation reference</p>
+      </div>
+    </section>
+
+    <!-- SYSTEM ARCHITECTURE -->
+    <section class="card p-6 mb-6 reveal">
+      <div class="flex items-center gap-2 mb-5">
+        <i data-lucide="boxes" class="w-4 h-4" style="color:var(--accent)"></i>
+        <h3 class="font-display font-semibold text-sm" style="color:var(--fg)">System Architecture — Mysuru Deployment</h3>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2 text-center">
+        <div class="arch-box" style="min-width:105px"><i data-lucide="camera" class="w-4 h-4 mx-auto mb-1" style="color:var(--accent)"></i>MCC CCTV + Sensors<br><span class="text-[.6rem]" style="color:var(--muted)">48 junctions</span></div>
+        <div class="arch-arrow"><i data-lucide="chevron-right"></i></div>
+        <div class="arch-box" style="min-width:105px"><i data-lucide="shuffle" class="w-4 h-4 mx-auto mb-1" style="color:var(--warn)"></i>Data Fusion Layer<br><span class="text-[.6rem]" style="color:var(--muted)">MCC Server Room</span></div>
+        <div class="arch-arrow"><i data-lucide="chevron-right"></i></div>
+        <div class="arch-box" style="min-width:105px;border-color:rgba(239,68,68,.2)"><i data-lucide="shield-alert" class="w-4 h-4 mx-auto mb-1" style="color:var(--danger2)"></i>Edge-Case Detector<br><span class="text-[.6rem]" style="color:var(--muted)">Dasara / Accident / Surge</span></div>
+        <div class="arch-arrow"><i data-lucide="chevron-right"></i></div>
+        <div class="arch-box" style="min-width:105px;border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.04)"><i data-lucide="route" class="w-4 h-4 mx-auto mb-1" style="color:var(--accent2)"></i>Dijkstra Router<br><span class="text-[.6rem]" style="color:var(--muted)">Mysuru Road Graph</span></div>
+        <div class="arch-arrow"><i data-lucide="chevron-right"></i></div>
+        <div class="arch-box" style="min-width:105px"><i data-lucide="traffic-cone" class="w-4 h-4 mx-auto mb-1" style="color:var(--accent)"></i>Signal Control<br><span class="text-[.6rem]" style="color:var(--muted)">ATC Mysuru</span></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2 text-center mt-3">
+        <div class="arch-box" style="min-width:95px;opacity:.7"><i data-lucide="shield-check" class="w-3.5 h-3.5 mx-auto mb-0.5" style="color:var(--warn)"></i><span class="text-[.65rem]">Robustness</span></div>
+        <span class="text-[.6rem]" style="color:var(--muted)">feeds into</span>
+        <div class="arch-box" style="min-width:95px;opacity:.7"><i data-lucide="message-square-text" class="w-3.5 h-3.5 mx-auto mb-0.5" style="color:var(--accent)"></i><span class="text-[.65rem]">XAI Layer</span></div>
+        <span class="text-[.6rem]" style="color:var(--muted)">feeds into</span>
+        <div class="arch-box" style="min-width:95px;opacity:.7"><i data-lucide="gauge" class="w-3.5 h-3.5 mx-auto mb-0.5" style="color:var(--accent)"></i><span class="text-[.65rem]">Confidence</span></div>
+        <span class="text-[.6rem]" style="color:var(--muted)">feeds into</span>
+        <div class="arch-box" style="min-width:95px;opacity:.7"><i data-lucide="monitor" class="w-3.5 h-3.5 mx-auto mb-0.5" style="color:var(--accent)"></i><span class="text-[.65rem]">MCC Dashboard</span></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer style="border-top:1px solid var(--border);background:rgba(7,11,9,.6);backdrop-filter:blur(10px)">
+    <div class="max-w-[1400px] mx-auto px-5 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded-md flex items-center justify-center" style="background:linear-gradient(135deg,#059669,#10b981)"><i data-lucide="radio-tower" class="w-3 h-3" style="color:#070b09"></i></div>
+        <span class="font-display font-semibold text-xs" style="color:var(--fg)">AECTA — Mysuru</span>
+      </div>
+      <p class="text-[.68rem] text-center" style="color:var(--muted)">Mysuru City Corporation Traffic Intelligence — Hackathon Prototype. Explainable AI for Mysuru's smarter roads.</p>
+      <div class="flex items-center gap-1.5"><span class="pd g"></span><span class="text-[.68rem]" style="color:var(--accent)">All Mysuru nodes nominal</span></div>
+    </div>
+  </footer>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+// INITIALIZATION
+// ══════════════════════════════════════════════════
+lucide.createIcons();
+
+let toastT=null;
+function toast(msg,type='inf'){
+  clearTimeout(toastT);
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className=`toast ${type}`;
+  void t.offsetWidth;t.classList.add('vis');
+  toastT=setTimeout(()=>t.classList.remove('vis'),3500);
+}
+
+const vid=document.querySelector('video');
+if(vid){vid.addEventListener('error',()=>{document.getElementById('vidFallback').style.display='flex'});setTimeout(()=>{if(vid.readyState===0)document.getElementById('vidFallback').style.display='flex'},2500)}
+
+const rObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('vis')}),{threshold:.08});
+document.querySelectorAll('.reveal').forEach(e=>rObs.observe(e));
+
+function buildTicker(){
+  const items=[
+    'CAM_KR_CIRCLE: 42 veh/min','CAM_PALACE_GATE: 67 veh/min','CAM_HUNSUR_RD: 28 veh/min',
+    'SENSOR_NH275_M3: 54 veh/min','SENSOR_KRS_RD: 31 veh/min','CAM_CHAMUNDI_FT: 38 veh/min',
+    'SIGNAL_KR: Green 38s','SIGNAL_PALACE: Red 22s','SIGNAL_HUNSUR: Green 45s','SIGNAL_JLB: Green 30s',
+    'MCC_NODE_12: 36.1°C','LATENCY_MCC: 14ms','UPTIME: 99.4%','DASARA_MODE: Standby'
+  ];
+  const doubled=[...items,...items];
+  document.getElementById('tickerContent').innerHTML=doubled.map(i=>`<span class="mx-4">${i}</span>`).join('<span style="color:rgba(16,185,129,.3)">|</span>');
+}
+buildTicker();
+
+// ══════════════════════════════════════════════════
+// MYSURU ROAD NETWORK GRAPH
+// ══════════════════════════════════════════════════
+// Nodes: Key Mysuru junctions and landmarks
+// Layout approximates real geography: NW=Bengaluru entry, E=Airport/South, S=Chamundi, Center=KR Circle
+const nodes=[
+  {id:0, label:'NH 275\nBengaluru Entry',  fx:.06, fy:.22},   // NW — from Bengaluru
+  {id:1, label:'Hunsur Rd\nJunction',       fx:.20, fy:.12},   // Hunsur road meets ring road
+  {id:2, label:'KRS Road\nJunction',        fx:.40, fy:.10},   // KRS/Brindavan Gardens road
+  {id:3, label:'KR Circle',                 fx:.34, fy:.42},   // City center hub
+  {id:4, label:'Mysore Palace',             fx:.54, fy:.36},   // Palace area
+  {id:5, label:'City Bus Stand\n(KSRTC)',    fx:.46, fy:.60},   // Subhash Nagar bus stand
+  {id:6, label:'Railway\nStation',           fx:.62, fy:.60},   // Mysuru Jn
+  {id:7, label:'Chamundi\nHill Base',        fx:.30, fy:.82},   // Chamundi foothill
+  {id:8, label:'Mandakalli\nAirport',        fx:.74, fy:.46},   // Airport
+  {id:9, label:'Nanjangud\nRoad Exit',       fx:.92, fy:.72},   // Towards Nanjangud
+];
+
+// Edges: Real Mysuru roads with base weights (travel time proxy)
+const edges=[
+  // NH 275 corridor (Bengaluru → city)
+  {from:0, to:1, w:3,  name:'NH275_S1'},   // NH 275 first segment
+  {from:1, to:2, w:3,  name:'NH275_S2'},   // NH 275 second segment
+  {from:0, to:3, w:6,  name:'NH275_DIR'},  // NH 275 direct bypass to KR Circle
+
+  // Into city core
+  {from:2, to:4, w:3,  name:'KRS_RD'},     // KRS Road to Palace
+  {from:1, to:3, w:5,  name:'BOGADI_RD'},  // Bogadi Road
+  {from:3, to:4, w:2,  name:'SAYAJI_RAO'}, // Sayyaji Rao Road (Palace Rd)
+
+  // City internal
+  {from:4, to:5, w:2,  name:'DHANVANTRI'}, // Dhanvantri Road
+  {from:3, to:5, w:3,  name:'JLB_RD'},     // JLB Road
+  {from:5, to:6, w:2,  name:'STATION_RD'}, // Station Road
+  {from:3, to:6, w:5,  name:'IRWIN_RD'},   // Irwin Road
+
+  // Chamundi Hills
+  {from:3, to:7, w:4,  name:'CHAMUNDI_RD'},// Chamundi Temple Road
+  {from:5, to:7, w:4,  name:'GUNHOUSE_RD'},// Gun House Road to Chamundi
+
+  // Airport corridor
+  {from:2, to:8, w:5,  name:'AIRPORT_RD1'},// Airport Road from KRS side
+  {from:4, to:8, w:5,  name:'RING_RD'},    // Outer Ring Road
+  {from:6, to:8, w:4,  name:'METAGALLI'},  // Metagalli Road
+
+  // Nanjangud corridor
+  {from:8, to:9, w:3,  name:'NH766'},      // NH 766 to Nanjangud
+  {from:6, to:9, w:6,  name:'NANJ_ALT'},   // Alternative to Nanjangud
+  {from:7, to:9, w:8,  name:'NANJ_SOUTH'}, // Southern route
+];
+
+// ══════════════════════════════════════════════════
+// DIJKSTRA
+// ══════════════════════════════════════════════════
+function dijkstra(startId,endId,blockedNames,weightMap){
+  const dist={},prev={},vis=new Set();
+  nodes.forEach(n=>{dist[n.id]=Infinity;prev[n.id]=null});
+  dist[startId]=0;
+  const q=[{id:startId,d:0}];
+  while(q.length){
+    q.sort((a,b)=>a.d-b.d);
+    const cur=q.shift();
+    if(vis.has(cur.id))continue;
+    vis.add(cur.id);
+    if(cur.id===endId)break;
+    edges.forEach(e=>{
+      if(e.from!==cur.id&&e.to!==cur.id)return;
+      const nb=e.from===cur.id?e.to:e.from;
+      if(vis.has(nb))return;
+      if(blockedNames.has(e.name))return;
+      const ew=weightMap[e.name]!==undefined?weightMap[e.name]:e.w;
+      if(ew===null)return;
+      const nd=dist[cur.id]+ew;
+      if(nd<dist[nb]){dist[nb]=nd;prev[nb]=cur.id;q.push({id:nb,d:nd})}
+    });
+  }
+  const path=[];let c=endId;
+  while(c!==null){path.unshift(c);c=prev[c]}
+  if(path[0]!==startId)return{path:[],dist:Infinity};
+  return{path,dist:dist[endId]};
+}
+
+// ══════════════════════════════════════════════════
+// MYSURU SCENARIO DATA
+// ══════════════════════════════════════════════════
+const SCENARIOS={
+  normal:{
+    blocked:new Set(), weights:{},
+    traffic:'Normal Flow', trafficCls:'g',
+    route:'NH 275 → KRS Road → Ring Road → NH 766',
+    decision:'PROCEED: All Mysuru corridors clear. Optimal route via KRS Road and Ring Road to Nanjangud exit.',
+    reason:'MCC sensors at KR Circle (42 veh/min), Hunsur Rd (28 veh/min), KRS Rd (31 veh/min) — all within normal thresholds for weekday afternoon. Dijkstra shortest path: 0→1→2→8→9 via NH 275 + Airport Road + NH 766 with total cost 14. No Dasara events, no accidents reported. Chamundi Hill foot traffic at baseline.',
+    confidence:93, eta:'14 min',
+    scenarios:[
+      {route:'Via KRS Rd + Airport (Primary)',traffic:'Normal',conf:93,out:'Fastest, 14 min, NH 275→KRS→Airport→NH 766',best:true},
+      {route:'Via KR Circle + Metagalli',traffic:'Normal',conf:87,out:'City route, 15 min, through KR Circle junction',best:false},
+      {route:'Via Bogadi + Ring Road',traffic:'Light',conf:74,out:'Longer, 17 min, avoids city core',best:false},
+    ]
+  },
+  dasara:{
+    blocked:new Set(), weights:{'SAYAJI_RAO':8,'DHANVANTRI':7,'CHAMUNDI_RD':6,'KRS_RD':5},
+    traffic:'Dasara Peak Crowd', trafficCls:'r',
+    route:'Via Bogadi Rd → JLB Rd → Metagalli → NH 766',
+    decision:'DASARA REROUTE: Palace Road and Sayyaji Rao Road at 180% capacity. All tourist traffic diverted via Bogadi and JLB Road.',
+    reason:'Dasara procession zone active: Sayyaji Rao Rd (87 veh/min vs 35 capacity), Dhanvantri Rd (72 veh/min). Weights multiplied: Sayyaji Rao ×4, Dhanvantri ×3.5, Chamundi Rd ×1.5 (devotee surge), KRS Rd ×1.7. MCC traffic police confirmed barricades at Palace North Gate. Optimal reroute: 0→1→3→6→8→9 via Bogadi + JLB + Metagalli, cost 18. Saves estimated 25 min vs attempting Palace route.',
+    confidence:79, eta:'18 min',
+    scenarios:[
+      {route:'Bogadi → JLB → Metagalli',traffic:'Moderate',conf:79,out:'Rerouted away from Palace, 18 min, best available',best:true},
+      {route:'Via Palace Road (Attempt)',traffic:'Severe',conf:22,out:'Near-gridlock, 45+ min, Palace barricades active',best:false},
+      {route:'Via Chamundi South Route',traffic:'Heavy',conf:55,out:'Devotee traffic, 28 min, risky during Dasara',best:false},
+    ]
+  },
+  accident:{
+    blocked:new Set(['NH275_S2']), weights:{'NH275_S1':7},
+    traffic:'NH 275 Accident Zone', trafficCls:'r',
+    route:'Via Bogadi Rd → KR Circle → Ring Road → NH 766',
+    decision:'IMMEDIATE REROUTE: Multi-vehicle collision on NH 275 near Hunsur Rd junction. Segment blocked. Mysuru traffic police notified.',
+    reason:'CCTV at Hunsur Rd junction + NH 275 km marker confirms collision at 2.3 km from junction. Impact zone ~300m. NH275_S2 fully blocked, estimated 30-45 min clearance. NH275_S1 congested from diversion backup (7 weight). Reroute: 0→3→4→8→9 via NH 275 direct → Sayyaji Rao → Ring Road → NH 766, cost 17. Mysuru traffic police dispatched. Ambulance en route from KR Circle.',
+    confidence:84, eta:'17 min',
+    scenarios:[
+      {route:'Bogadi → Palace → Ring Road',traffic:'Normal',conf:84,out:'Rerouted, 17 min, avoids NH 275 collision',best:true},
+      {route:'Wait on NH 275',traffic:'Blocked',conf:18,out:'Collision zone, 30-45 min blockage, unsafe',best:false},
+      {route:'Via Chamundi South',traffic:'Light',conf:63,out:'Detour through south Mysuru, 26 min',best:false},
+    ]
+  },
+  roadblock:{
+    blocked:new Set(['SAYAJI_RAO','IRWIN_RD']), weights:{},
+    traffic:'Palace Road Blockaded', trafficCls:'r',
+    route:'Via JLB Rd → Station Rd → Metagalli → NH 766',
+    decision:'ROADBLOCK DIVERSION: Sayyaji Rao Road and Irwin Road blocked — procession/barricade. Only viable: JLB Road corridor.',
+    reason:'MCC confirmed roadblocks on Sayyaji Rao Rd (Vidyaranyapuram side) and Irwin Rd (near Hardinge Circle) — likely cultural procession or VIP movement. Both primary Palace-access roads impassable ~2-3 hrs. Only viable route to east: 0→1→3→5→6→8→9 via Bogadi→KR Circle→JLB→Station→Metagalli, cost 18. JLB Road at 65% capacity — manageable.',
+    confidence:72, eta:'18 min',
+    scenarios:[
+      {route:'JLB → Station → Metagalli',traffic:'Moderate',conf:72,out:'Only viable corridor, 18 min, JLB at 65%',best:true},
+      {route:'Via Palace Road (Attempt)',traffic:'Blocked',conf:4,out:'Confirmed roadblock, impassable',best:false},
+      {route:'Via Chamundi South Detour',traffic:'Light',conf:58,out:'Long detour south, 24 min, single lane risk',best:false},
+    ]
+  },
+  chamundi:{
+    blocked:new Set(), weights:{'CHAMUNDI_RD':8,'GUNHOUSE_RD':7,'NANJ_SOUTH':6},
+    traffic:'Chamundi Weekend Surge', trafficCls:'a',
+    route:'Via KRS Rd → Ring Road → NH 766',
+    decision:'CHAMUNDI SURGE: Temple road at 220% capacity. Devotee traffic redirected. Southern routes degraded.',
+    reason:'Saturday morning — Chamundi Hills footfall surge detected: Temple Rd (76 veh/min vs 30 capacity), Gun House Rd (61 veh/min). Weekend pattern from Mysuru traffic police historical data: 85% probability of sustained surge 8AM-12PM. Weights: Chamundi Rd ×2, Gun House Rd ×1.75, Nanjangud South ×0.75 (overflow spillover). Optimal: 0→1→2→8→9 via NH 275→KRS→Airport→NH 766, cost 14. Avoids all Chamundi-affected segments.',
+    confidence:81, eta:'14 min',
+    scenarios:[
+      {route:'NH 275 → KRS → Airport → NH 766',traffic:'Normal',conf:81,out:'Avoids Chamundi zone entirely, 14 min',best:true},
+      {route:'Via KR Circle → Metagalli',traffic:'Moderate',conf:68,out:'Slight Chamundi spillover at KR Circle, 16 min',best:false},
+      {route:'Via Chamundi South',traffic:'Heavy',conf:35,out:'Devotee traffic overflow, 30+ min, avoid',best:false},
+    ]
+  },
+  sensor_fail:{
+    blocked:new Set(), weights:{'NH275_S2':null,'KRS_RD':null,'CHAMUNDI_RD':null,'METAGALLI':null},
+    traffic:'Degraded — Sensor Fallback', trafficCls:'m',
+    route:'NH 275 — Default (Historical)',
+    decision:'FALLBACK: MCC cameras at 4 junctions offline (Hunsur, KRS, Chamundi, Metagalli). Using Mysuru traffic police manual count data with reduced confidence.',
+    reason:'MCC server room reports camera cluster failure — nodes at Hunsur Rd junction, KRS Rd junction, Chamundi Hill base, and Metagalli offline for 3 consecutive polling cycles (15s). Likely power relay issue Sector 4. Switched to 30-day average from Mysuru traffic police manual counts at Devaraja and Krishnaraja stations. NH275_S2, KRS_RD, CHAMUNDI_RD, METAGALLI marked uncertain (±45% margin). Route A historically optimal 76% for this window. Maintenance team dispatched.',
+    confidence:54, eta:'~14 min (unverified)',
+    scenarios:[
+      {route:'NH 275 → Airport → NH 766 (Historical)',traffic:'Unknown',conf:54,out:'Best guess from history, 14 min, ±45% uncertainty',best:true},
+      {route:'Via KR Circle → Metagalli',traffic:'Unknown',conf:48,out:'Safer if NH 275 worse, 16 min, unverified',best:false},
+      {route:'Via Chamundi South',traffic:'Unknown',conf:41,out:'Longest fallback, 22 min, high uncertainty',best:false},
+    ]
+  },
+};
+
+const EMERGENCY={
+  blocked:new Set(), weights:{'NH275_S1':.5,'NH275_S2':.8,'NH275_DIR':.6,'KRS_RD':.7,'RING_RD':.6,'NH766':.5},
+  traffic:'Green Corridor — CLEARED', trafficCls:'g',
+  route:'GREEN CORRIDOR — NH 275 Direct → KR Circle → Hospital',
+  decision:'108 AMBULANCE OVERRIDE: Green corridor activated from NH 275 entry through KR Circle to Apollo Hospital. All signals preempted.',
+  reason:'108 ambulance beacon detected via active priority receiver at NH 275 entry point. All traffic signals on corridor preempted within 0.8s: Hunsur Rd, KR Circle, Sayyaji Rao, JLB junction. Weights reduced to reflect cleared corridor. Non-emergency vehicles auto-diverted to Ring Road. Mysuru traffic police notified per protocol M-108. Estimated corridor traversal: 6.2 min to hospital zone.',
+  confidence:97, eta:'6 min',
+  scenarios:[
+    {route:'NH 275 Direct → KR Circle (Green Corridor)',traffic:'Cleared',conf:97,out:'Uninterrupted, 6 min, all signals green',best:true},
+    {route:'Via KRS Road (Backup)',traffic:'Diverted traffic',conf:88,out:'If corridor obstructed, 11 min',best:false},
+    {route:'Via Bogadi (Last resort)',traffic:'Light',conf:59,out:'Emergency alternate, 15 min',best:false},
+  ]
+};
+
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+let activeScenario='normal';
+let emergencyOn=false;
+let computedPath=[];
+let vehicles=[];
+let animTime=0;
+let startNode=0, endNode=9;
+
+// ══════════════════════════════════════════════════
+// CANVAS
+// ══════════════════════════════════════════════════
+const canvas=document.getElementById('graphCanvas');
+const ctx=canvas.getContext('2d');
+let cw=0,ch=0,dpr=1;
+
+function resizeCanvas(){
+  const wrap=document.getElementById('canvasWrap');
+  const rect=wrap.getBoundingClientRect();
+  dpr=window.devicePixelRatio||1;
+  cw=rect.width;ch=rect.height;
+  canvas.width=cw*dpr;canvas.height=ch*dpr;
+  canvas.style.width=cw+'px';canvas.style.height=ch+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+resizeCanvas();
+window.addEventListener('resize',()=>{resizeCanvas()});
+
+function nPos(n){return{x:n.fx*cw,y:n.fy*ch}}
+function getActiveData(){return emergencyOn?EMERGENCY:SCENARIOS[activeScenario]}
+
+function computePath(){
+  const data=getActiveData();
+  const wm={};
+  edges.forEach(e=>{
+    if(data.weights[e.name]!==undefined)wm[e.name]=data.weights[e.name];
+    else wm[e.name]=e.w;
+  });
+  const result=dijkstra(startNode,endNode,data.blocked,wm);
+  computedPath=result.path;
+  spawnVehicles();
+}
+
+function spawnVehicles(){
+  vehicles=[];
+  if(computedPath.length<2)return;
+  const count=emergencyOn?3:7;
+  for(let i=0;i<count;i++){
+    vehicles.push({
+      progress:i/count,
+      speed:(.0007+Math.random()*.0005)*(emergencyOn?2.8:1),
+      isEmergency:emergencyOn&&i<2,
+      size:emergencyOn&&i<2?5:3,
+    });
+  }
+}
+
+function getPathPos(progress){
+  if(computedPath.length<2)return{x:0,y:0};
+  let segs=[],totalLen=0;
+  for(let i=0;i<computedPath.length-1;i++){
+    const a=nPos(nodes[computedPath[i]]),b=nPos(nodes[computedPath[i+1]]);
+    const len=Math.hypot(b.x-a.x,b.y-a.y);
+    segs.push({a,b,len});totalLen+=len;
+  }
+  let target=progress*totalLen;
+  for(const s of segs){
+    if(target<=s.len){const t=s.len>0?target/s.len:0;return{x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t}}
+    target-=s.len;
+  }
+  const last=segs[segs.length-1];return{x:last.b.x,y:last.b.y};
+}
+
+function isEdgeBlocked(eName){return getActiveData().blocked.has(eName)}
+function isEdgeOnPath(e){for(let i=0;i<computedPath.length-1;i++){const a=computedPath[i],b=computedPath[i+1];if((e.from===a&&e.to===b)||(e.from===b&&e.to===a))return true}return false}
+function isEdgeUncertain(eName){return getActiveData().weights[eName]===null}
+
+// Road name lookup for labels
+const roadLabels={};
+edges.forEach(e=>{
+  const names={
+    'NH275_S1':'NH 275','NH275_S2':'NH 275','NH275_DIR':'NH 275 (Bypass)',
+    'BOGADI_RD':'Bogadi Rd','KRS_RD':'KRS Road','SAYAJI_RAO':'Sayyaji Rao Rd',
+    'DHANVANTRI':'Dhanvantri Rd','JLB_RD':'JLB Rd','STATION_RD':'Station Rd',
+    'IRWIN_RD':'Irwin Rd','CHAMUNDI_RD':'Chamundi Rd','GUNHOUSE_RD':'Gun House Rd',
+    'AIRPORT_RD1':'Airport Rd','RING_RD':'Ring Rd','METAGALLI':'Metagalli Rd',
+    'NH766':'NH 766','NANJ_ALT':'Nanjangud Alt','NANJ_SOUTH':'Nanjangud South'
+  };
+  roadLabels[e.name]=names[e.name]||e.name;
+});
+
+function drawGraph(){
+  ctx.clearRect(0,0,cw,ch);
+  const data=getActiveData();
+  const isEmr=emergencyOn;
+
+  // Draw edges
+  edges.forEach(e=>{
+    const a=nPos(nodes[e.from]),b=nPos(nodes[e.to]);
+    const blocked=isEdgeBlocked(e.name);
+    const onPath=isEdgeOnPath(e);
+    const uncertain=isEdgeUncertain(e.name);
+
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+
+    if(blocked){
+      ctx.strokeStyle='rgba(239,68,68,0.5)';ctx.lineWidth=2;ctx.setLineDash([6,6]);
+    }else if(onPath&&isEmr){
+      ctx.strokeStyle='rgba(16,185,129,0.9)';ctx.lineWidth=4;ctx.setLineDash([]);
+      ctx.shadowColor='rgba(16,185,129,0.4)';ctx.shadowBlur=12;
+    }else if(onPath){
+      ctx.strokeStyle='rgba(16,185,129,0.7)';ctx.lineWidth=3.5;ctx.setLineDash([]);
+      ctx.shadowColor='rgba(16,185,129,0.2)';ctx.shadowBlur=8;
+    }else if(uncertain){
+      ctx.strokeStyle='rgba(94,122,108,0.2)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);
+    }else{
+      ctx.strokeStyle='rgba(16,185,129,0.1)';ctx.lineWidth=1.5;ctx.setLineDash([]);
+    }
+    ctx.stroke();ctx.shadowBlur=0;ctx.setLineDash([]);
+
+    // Blocked X
+    if(blocked){
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      ctx.strokeStyle='rgba(239,68,68,0.8)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(mx-6,my-6);ctx.lineTo(mx+6,my+6);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(mx+6,my-6);ctx.lineTo(mx-6,my+6);ctx.stroke();
+    }
+
+    // Road name + weight on path edges
+    if(onPath&&!blocked){
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      const wm=data.weights[e.name];
+      const wDisp=wm===null?'?':(wm!==undefined?wm:e.w);
+      ctx.font='500 9px "Space Grotesk"';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(16,185,129,0.65)';
+      ctx.fillText(roadLabels[e.name]+' ['+wDisp+']',mx,my-8);
+    }else if(!blocked&&!uncertain){
+      // Subtle road name on non-path
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      ctx.font='400 7.5px "Space Grotesk"';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(94,122,108,0.22)';
+      ctx.fillText(roadLabels[e.name],mx,my-7);
+    }
+  });
+
+  // Vehicles
+  vehicles.forEach(v=>{
+    const pos=getPathPos(v.progress);
+    ctx.beginPath();ctx.arc(pos.x,pos.y,v.size,0,Math.PI*2);
+    if(v.isEmergency){
+      ctx.fillStyle='#ef4444';ctx.shadowColor='rgba(239,68,68,0.6)';ctx.shadowBlur=10;
+    }else{
+      ctx.fillStyle=isEmr?'rgba(16,185,129,0.5)':'rgba(52,211,153,0.7)';
+      ctx.shadowColor='rgba(52,211,153,0.3)';ctx.shadowBlur=6;
+    }
+    ctx.fill();ctx.shadowBlur=0;
+  });
+
+  // Nodes
+  nodes.forEach(n=>{
+    const p=nPos(n);
+    const onPath=computedPath.includes(n.id);
+    const isStart=n.id===startNode,isEnd=n.id===endNode;
+    const r=isStart||isEnd?16:onPath?12:9;
+
+    if(onPath&&isEmr){
+      ctx.beginPath();ctx.arc(p.x,p.y,r+8,0,Math.PI*2);
+      ctx.fillStyle='rgba(16,185,129,0.06)';ctx.fill();
+    }
+
+    ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+    if(isStart||isEnd){
+      const grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      grad.addColorStop(0,'rgba(16,185,129,0.25)');grad.addColorStop(1,'rgba(16,185,129,0.05)');
+      ctx.fillStyle=grad;ctx.fill();
+      ctx.strokeStyle='rgba(16,185,129,0.6)';ctx.lineWidth=2;ctx.stroke();
+    }else if(onPath){
+      ctx.fillStyle=isEmr?'rgba(16,185,129,0.2)':'rgba(16,185,129,0.12)';ctx.fill();
+      ctx.strokeStyle='rgba(16,185,129,0.45)';ctx.lineWidth=1.5;ctx.stroke();
+    }else{
+      ctx.fillStyle='rgba(13,20,17,0.8)';ctx.fill();
+      ctx.strokeStyle='rgba(94,122,108,0.2)';ctx.lineWidth=1;ctx.stroke();
+    }
+
+    // Label (multi-line)
+    const lines=n.label.split('\n');
+    ctx.font=`${onPath?'600':'400'} ${onPath?'9.5':'8.5'}px "Space Grotesk"`;
+    ctx.textAlign='center';ctx.textBaseline='top';
+    ctx.fillStyle=onPath?'rgba(226,236,230,0.88)':'rgba(163,184,172,0.45)';
+    lines.forEach((line,i)=>{
+      ctx.fillText(line,p.x,p.y+r+4+i*11);
+    });
+
+    // Start/End badges
+    if(isStart||isEnd){
+      ctx.font='700 7.5px "Space Grotesk"';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='#070b09';
+      ctx.fillText(isStart?'START':'END',p.x,p.y);
+    }
+  });
+}
+
+function animate(){
+  animTime++;
+  vehicles.forEach(v=>{v.progress+=v.speed;if(v.progress>1)v.progress-=1});
+  drawGraph();
+  requestAnimationFrame(animate);
+}
+computePath();
+animate();
+
+// ══════════════════════════════════════════════════
+// UI UPDATE
+// ══════════════════════════════════════════════════
+function tStyle(cls){
+  switch(cls){
+    case 'g':return{color:'var(--accent)',label:'Normal'};
+    case 'a':return{color:'var(--warn)',label:'Heavy'};
+    case 'r':return{color:'var(--danger)',label:'Blocked'};
+    case 'm':return{color:'var(--muted)',label:'Degraded'};
+    default:return{color:'var(--fg2)',label:cls};
+  }
+}
+function confColor(c){return c>=80?'linear-gradient(90deg,#059669,#10b981)':c>=60?'linear-gradient(90deg,#d97706,#f59e0b)':'linear-gradient(90deg,#dc2626,#ef4444)'}
+function dTagStyle(dec){
+  const d=dec.toLowerCase();
+  if(d.includes('ambulance')||d.includes('green corridor'))return{bg:'rgba(239,68,68,.1)',bd:'rgba(239,68,68,.25)',c:'#f87171',ic:'siren'};
+  if(d.includes('dasara'))return{bg:'rgba(239,68,68,.08)',bd:'rgba(239,68,68,.2)',c:'#f87171',ic:'shield-alert'};
+  if(d.includes('reroute')||d.includes('diversion')||d.includes('surge'))return{bg:'rgba(245,158,11,.1)',bd:'rgba(245,158,11,.25)',c:'#fbbf24',ic:'alert-triangle'};
+  if(d.includes('fallback'))return{bg:'rgba(94,122,108,.1)',bd:'rgba(94,122,108,.25)',c:'var(--muted)',ic:'shield-off'};
+  return{bg:'rgba(16,185,129,.1)',bd:'rgba(16,185,129,.25)',c:'var(--accent2)',ic:'check-circle'};
+}
+
+function addLog(ts,cls,msg){
+  const log=document.getElementById('eventLog');
+  const line=document.createElement('div');
+  line.className='log-line fade-up';
+  line.innerHTML=`<span class="ts">[${ts}]</span> <span class="${cls}">${msg}</span>`;
+  log.prepend(line);
+  while(log.children.length>30)log.removeChild(log.lastChild);
+}
+
+function now(){const d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`}
+
+function updateDashboard(){
+  const data=getActiveData();
+  const ts=tStyle(data.trafficCls);
+
+  document.getElementById('rTraffic').textContent=data.traffic;
+  document.getElementById('rTraffic').style.color=ts.color;
+  document.getElementById('tDot').className='pd '+data.trafficCls;
+  document.getElementById('rRoute').textContent=data.route;
+  document.getElementById('rDecision').textContent=data.decision;
+  document.getElementById('rReason').textContent=data.reason;
+
+  document.getElementById('rConf').textContent=data.confidence+'%';
+  document.getElementById('rConf').style.color=ts.color;
+  document.getElementById('confBar').style.width=data.confidence+'%';
+  document.getElementById('confBar').style.background=confColor(data.confidence);
+  document.getElementById('confNote').textContent=
+    data.confidence>=85?'High confidence — Mysuru sensor data strongly supports this decision.':
+    data.confidence>=65?'Moderate confidence — decision based on available Mysuru data with some uncertainty.':
+    'Low confidence — degraded MCC sensor data. Manual verification by Mysuru traffic police recommended.';
+
+  const ds=dTagStyle(data.decision);
+  const dt=document.getElementById('dTag');
+  dt.style.background=ds.bg;dt.style.border=`1px solid ${ds.bd}`;dt.style.color=ds.c;
+  dt.innerHTML=`<i data-lucide="${ds.ic}" style="width:10px;height:10px"></i> ${data.decision.split(':')[0]}`;
+
+  const sc=document.getElementById('scCards');
+  sc.innerHTML='';
+  data.scenarios.forEach((s,i)=>{
+    const stCls=s.traffic.includes('Unknown')?'m':s.traffic.includes('Blocked')||s.traffic.includes('Severe')?'r':s.traffic.includes('Heavy')||s.traffic.includes('Moderate')?'a':'g';
+    const st=tStyle(stCls);
+    const card=document.createElement('div');
+    card.className=`sc-card fade-up ${s.best?'best':''}`;
+    card.style.animationDelay=`${i*.08}s`;
+    card.innerHTML=`
+      <div class="flex items-center gap-2 mb-2">
+        ${s.best?'<span class="tag" style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.22);color:var(--accent2);font-size:.6rem">SELECTED</span>'
+        :`<span class="tag" style="background:rgba(94,122,108,.08);border:1px solid rgba(94,122,108,.15);color:var(--muted);font-size:.6rem">ALT-${i}</span>`}
+      </div>
+      <p class="text-xs font-semibold mb-1" style="color:var(--fg)">${s.route}</p>
+      <p class="text-[.68rem] mb-2" style="color:var(--fg2)">${s.out}</p>
+      <div class="flex items-center gap-2">
+        <span class="pd ${stCls}" style="width:5px;height:5px"></span>
+        <span class="text-[.65rem] font-medium" style="color:${st.color}">${s.traffic}</span>
+        <span class="ml-auto font-display font-bold text-sm" style="color:${s.best?'var(--accent2)':'var(--muted)'}">${s.conf}%</span>
+      </div>
+      <div class="conf-track mt-1.5" style="height:4px"><div class="conf-fill" style="width:${s.conf}%;background:${confColor(s.conf)}"></div></div>
+    `;
+    sc.appendChild(card);
+  });
+  lucide.createIcons();
+}
+
+// ══════════════════════════════════════════════════
+// SCENARIO SWITCHING
+// ══════════════════════════════════════════════════
+document.getElementById('scenarioBar').addEventListener('click',e=>{
+  const btn=e.target.closest('.sc-btn');
+  if(!btn)return;
+  const sc=btn.dataset.sc;
+  if(sc===activeScenario&&!emergencyOn)return;
+  activeScenario=sc;
+
+  document.querySelectorAll('.sc-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-checked','false')});
+  btn.classList.add('active');btn.setAttribute('aria-checked','true');
+
+  addLog(now(),'sys',`Scenario: ${sc.toUpperCase().replace('_',' ')}`);
+  computePath();updateDashboard();
+
+  if(sc==='dasara')addLog(now(),'err','MCC: Dasara procession zone activated — Palace Rd barricaded');
+  if(sc==='accident')addLog(now(),'err','CCTV_HUNSUR: Multi-vehicle collision on NH 275 at km 2.3');
+  if(sc==='roadblock')addLog(now(),'wrn','MCC: Sayyaji Rao Rd + Irwin Rd roadblocks confirmed');
+  if(sc==='chamundi')addLog(now(),'wrn','SENSOR_CHAMUNDI: 76 veh/min — weekend devotee surge detected');
+  if(sc==='sensor_fail')addLog(now(),'wrn','MCC_SERVER: 4 camera nodes offline — fallback activated');
+
+  toast(`Scenario: ${sc.replace('_',' ').toUpperCase()}`,'ok');
+});
+
+document.getElementById('emrgToggle').addEventListener('change',e=>{
+  emergencyOn=e.target.checked;
+  document.getElementById('emrBanner').classList.toggle('on',emergencyOn);
+  if(emergencyOn){
+    addLog(now(),'err','108_BEACON: Ambulance detected on NH 275 — GREEN CORRIDOR activated');
+    toast('108 Ambulance green corridor activated','err');
+  }else{
+    addLog(now(),'sys','108_BEACON: Ambulance cleared — resuming normal Mysuru operations');
+    toast('Ambulance cleared — normal mode','ok');
+  }
+  computePath();updateDashboard();
+});
+
+// Origin/Destination change
+document.getElementById('startLoc').addEventListener('change',e=>{
+  startNode=parseInt(e.target.value);
+  addLog(now(),'sys',`Origin changed: ${nodes[startNode].label.replace('\n',' ')}`);
+  computePath();updateDashboard();
+});
+document.getElementById('endLoc').addEventListener('change',e=>{
+  endNode=parseInt(e.target.value);
+  addLog(now(),'sys',`Destination changed: ${nodes[endNode].label.replace('\n',' ')}`);
+  computePath();updateDashboard();
+});
+
+// Run Simulation
+document.getElementById('runBtn').addEventListener('click',()=>{
+  const btn=document.getElementById('runBtn');
+  btn.disabled=true;btn.innerHTML='<div class="loader" style="width:16px;height:16px;border-width:2px"></div> Analyzing...';
+  addLog(now(),'sys','Running full Mysuru network simulation...');
+
+  setTimeout(()=>{
+    computePath();updateDashboard();
+    const data=getActiveData();
+    addLog(now(),'ai',`Decision: ${data.decision.split(':')[0]}`);
+    addLog(now(),'ai',`Confidence: ${data.confidence}% — Path: ${computedPath.map(id=>nodes[id].label.split('\n')[0]).join(' → ')}`);
+    if(computedPath.length===0)addLog(now(),'err','NO PATH FOUND — all routes blocked or uncertain');
+    btn.disabled=false;btn.innerHTML='<i data-lucide="play" class="w-3.5 h-3.5"></i> Run Simulation';
+    lucide.createIcons();
+    toast('Simulation complete','ok');
+  },1200);
+});
+
+// Initial render
+updateDashboard();
+addLog(now(),'sys','AECTA Mysuru initialized — MCC sensors nominal');
+addLog(now(),'ai',`Default: NH 275 → KRS Rd → Airport → NH 766 (confidence 93%)`);
+
+// ══════════════════════════════════════════════════
+// CHARTS — Mysuru-specific data
+// ══════════════════════════════════════════════════
+Chart.defaults.color='#5e7a6c';
+Chart.defaults.borderColor='rgba(16,185,129,0.06)';
+Chart.defaults.font.family="'DM Sans',sans-serif";
+Chart.defaults.font.size=11;
+
+new Chart(document.getElementById('perfChart'),{
+  type:'bar',
+  data:{
+    labels:['Normal Day','Dasara Peak','NH 275 Accident','Palace Roadblock','Chamundi Surge'],
+    datasets:[
+      {
+        label:'Fixed-Time Signals (MCC)',
+        data:[14,48,35,32,28],
+        backgroundColor:'rgba(94,122,108,0.25)',
+        borderColor:'rgba(94,122,108,0.4)',
+        borderWidth:1,borderRadius:6,
+      },
+      {
+        label:'AECTA Dynamic Routing',
+        data:[14,18,17,18,14],
+        backgroundColor:'rgba(16,185,129,0.25)',
+        borderColor:'rgba(16,185,129,0.5)',
+        borderWidth:1,borderRadius:6,
+      }
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'top',labels:{boxWidth:12,boxHeight:12,borderRadius:3,useBorderRadius:true,padding:14}},
+      tooltip:{backgroundColor:'rgba(13,20,17,0.95)',borderColor:'rgba(16,185,129,0.15)',borderWidth:1,titleFont:{family:"'Space Grotesk'",weight:600},padding:10,cornerRadius:8,
+        callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y} min`}
+      }
+    },
+    scales:{
+      x:{grid:{display:false},ticks:{font:{size:9.5}}},
+      y:{beginAtZero:true,title:{display:true,text:'Avg Travel Time (min)',font:{size:10}},grid:{color:'rgba(16,185,129,0.04)'},ticks:{font:{size:10}}}
+    }
+  }
+});
+
+new Chart(document.getElementById('predChart'),{
+  type:'line',
+  data:{
+    labels:['Now','+5m','+10m','+15m','+20m','+25m','+30m'],
+    datasets:[
+      {
+        label:'Upper Bound',
+        data:[54,60,72,82,75,62,50],
+        borderColor:'transparent',
+        backgroundColor:'rgba(16,185,129,0.06)',
+        fill:'+1',pointRadius:0,tension:.4,
+      },
+      {
+        label:'NH 275 Predicted Flow',
+        data:[45,50,62,70,64,52,40],
+        borderColor:'rgba(16,185,129,0.7)',
+        backgroundColor:'rgba(16,185,129,0.08)',
+        borderWidth:2,fill:false,pointRadius:4,pointBackgroundColor:'#10b981',pointBorderColor:'#070b09',pointBorderWidth:2,tension:.4,
+      },
+      {
+        label:'Lower Bound',
+        data:[36,40,52,58,53,42,30],
+        borderColor:'transparent',
+        backgroundColor:'rgba(16,185,129,0.06)',
+        fill:'-1',pointRadius:0,tension:.4,
+      }
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'top',labels:{boxWidth:12,boxHeight:12,borderRadius:3,useBorderRadius:true,padding:14,filter:item=>item.text!=='Upper Bound'&&item.text!=='Lower Bound'}},
+      tooltip:{backgroundColor:'rgba(13,20,17,0.95)',borderColor:'rgba(16,185,129,0.15)',borderWidth:1,titleFont:{family:"'Space Grotesk'",weight:600},padding:10,cornerRadius:8,
+        callbacks:{label:ctx=>ctx.dataset.label==='NH 275 Predicted Flow'?`Predicted: ${ctx.parsed.y} veh/min`:null}
+      }
+    },
+    scales:{
+      x:{grid:{display:false},ticks:{font:{size:10}}},
+      y:{beginAtZero:true,title:{display:true,text:'Vehicles / min (NH 275)',font:{size:10}},grid:{color:'rgba(16,185,129,0.04)'},ticks:{font:{size:10}}}
+    }
+  }
+});
+
+// ══════════════════════════════════════════════════
+// TRY BACKEND (silent fail)
+// ══════════════════════════════════════════════════
+async function tryBackend(){
+  try{
+    const r=await fetch('http://127.0.0.1:5000/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({condition:'normal',emergency:false}),signal:AbortSignal.timeout(2000)});
+    if(r.ok)toast('Backend connected — live Mysuru AI engine','ok');
+  }catch(e){}
+}
+tryBackend();
+
+</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>
+  lucide.createIcons();
+</script>
+<script>
+async function runSimulation(condition) {
+  try {
+    const res = await fetch('/api/simulate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ condition: condition })
+    });
+
+    const data = await res.json();
+
+    console.log("Simulation Result:", data);
+
+    alert("Route: " + data.route + "\nETA: " + data.eta);
+  } catch (err) {
+    console.error("Error:", err);
+    alert("Backend not connected!");
+  }
+}
+</script>
+</body>
+</html>
